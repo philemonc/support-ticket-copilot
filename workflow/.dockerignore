@@ -1,0 +1,8 @@
+__pycache__
+*.pyc
+.env
+README.md
+test_*.py
+*.md
+traces/
+data/

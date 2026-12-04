@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.DS_Store
+# runtime data when running services outside Docker
+# (anchored: retrieval/knowledge_base_store/**/data/ is the vector store and must be committed)
+/workflow/traces/
+/workflow/data/

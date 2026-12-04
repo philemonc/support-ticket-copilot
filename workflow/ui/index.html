@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support Ticket Copilot</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232747C7'/%3E%3Cpath d='M8 11h16M8 16h11M8 21h7' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Ticket queue">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Ticket Copilot</span>
+        <span id="health" class="health" role="status">Checking</span>
+      </div>
+
+      <button id="new-ticket" class="btn btn-primary btn-block" type="button">New ticket</button>
+
+      <div class="queue-controls">
+        <div class="segmented" role="radiogroup" aria-label="Show tickets">
+          <button type="button" role="radio" aria-checked="true" data-filter="all">All</button>
+          <button type="button" role="radio" aria-checked="false" data-filter="review">Needs review</button>
+          <button type="button" role="radio" aria-checked="false" data-filter="problem">Failed</button>
+        </div>
+        <label class="visually-hidden" for="department-filter">Department</label>
+        <select id="department-filter">
+          <option value="">Every department</option>
+        </select>
+      </div>
+
+      <ul id="queue" class="queue" aria-live="polite"></ul>
+
+      <button id="open-ops" class="ops-link" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9M8 16V4M13 16v-5M18 16V7" /></svg>
+        Operations
+      </button>
+    </aside>
+
+    <main id="main" class="main" tabindex="-1">
+      <!-- New ticket -->
+      <section id="view-new" class="view" aria-labelledby="new-title">
+        <header class="view-head">
+          <h1 id="new-title">Triage a new ticket</h1>
+          <p class="lede">Paste what the customer wrote. Copilot picks a department, finds matching help articles and drafts a summary for you to check.</p>
+        </header>
+
+        <form id="ticket-form" class="composer" novalidate>
+          <div class="field field-narrow">
+            <label for="ticket-id">Ticket number</label>
+            <input id="ticket-id" name="ticket_id" type="number" min="1" step="1" inputmode="numeric" required>
+          </div>
+          <div class="field">
+            <label for="ticket-body">Customer message</label>
+            <textarea id="ticket-body" name="body" rows="9" required placeholder="Hi, I was charged twice for my plan this month…"></textarea>
+          </div>
+          <div class="samples">
+            <span id="samples-label">No ticket handy? Load an example:</span>
+            <div id="samples" class="sample-list" role="group" aria-labelledby="samples-label"></div>
+          </div>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+          <div class="composer-actions">
+            <button id="submit" class="btn btn-primary" type="submit">Triage ticket</button>
+            <span class="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+            <span id="progress" class="progress" role="status" hidden></span>
+          </div>
+        </form>
+      </section>
+
+      <!-- Ticket detail -->
+      <section id="view-ticket" class="view" hidden aria-live="polite"></section>
+
+      <!-- Operations -->
+      <section id="view-ops" class="view" hidden aria-labelledby="ops-title">
+        <header class="view-head view-head-row">
+          <div>
+            <h1 id="ops-title">Operations</h1>
+            <p class="lede">How the services are performing, from the trace log.</p>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="Time window">
+            <button type="button" role="radio" aria-checked="false" data-window="1">Last hour</button>
+            <button type="button" role="radio" aria-checked="false" data-window="24">Last 24 hours</button>
+            <button type="button" role="radio" aria-checked="true" data-window="">All time</button>
+          </div>
+        </header>
+        <div id="ops-body"></div>
+        <form id="trace-form" class="trace-lookup">
+          <label for="trace-id">Look up a trace</label>
+          <div class="inline-field">
+            <input id="trace-id" type="text" spellcheck="false" autocomplete="off" placeholder="Trace ID, e.g. d4f9ea74-3595-…">
+            <button class="btn" type="submit">Show timeline</button>
+          </div>
+        </form>
+        <div id="trace-result"></div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

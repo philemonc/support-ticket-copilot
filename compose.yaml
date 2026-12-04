@@ -1,0 +1,92 @@
+# Support Ticket Copilot - four-service deployment; the UI is served at http://localhost:8000/
+# Run from this folder:  docker compose up --build        (add -d --wait to run in the background)
+# Self-contained: all three images build from folders here. Only prerequisite: the ticket_copilot_ollama
+# volume holding the LLM (see README, step 1).
+name: support-ticket-copilot
+
+services:
+  router:
+    build: ./router            # routing API (classifier)
+    image: ticket-copilot-router:latest
+    mem_limit: 1g      # measured peak ~200 MB
+    cpus: 1.0
+    ports:
+      - "127.0.0.1:8001:8000"   # this machine only; remove 127.0.0.1: to expose on your network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  retrieval:
+    build: ./retrieval         # retrieval API (embeddings + LanceDB)
+    image: ticket-copilot-retrieval:latest
+    mem_limit: 1g      # embedding model + LanceDB
+    cpus: 1.0
+    ports:
+      - "127.0.0.1:8002:8000"   # this machine only; remove 127.0.0.1: to expose on your network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  ollama:
+    image: ollama/ollama:0.34.1
+    mem_limit: 4g      # qwen2.5 1.5B q4 needs about 2 GB while generating
+    ports:
+      - "127.0.0.1:8003:11434"   # this machine only; remove 127.0.0.1: to expose on your network
+    volumes:
+      - ticket_copilot_ollama:/root/.ollama   # holds the LLM (README step 1)
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "show", "qwen2.5:1.5b-instruct-q4_K_M"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  workflow:
+    build: ./workflow          # workflow API + UI (ui/, web_app.py)
+    image: ticket-copilot-workflow:latest
+    mem_limit: 512m    # measured peak ~50 MB
+    cpus: 1.0
+    ports:
+      - "127.0.0.1:8000:8000"   # this machine only; remove 127.0.0.1: to expose on your network
+    environment:
+      # Service URLs use Compose service names on the internal network and the containers' own ports.
+      ROUTER_URL: http://router:8000
+      RETRIEVAL_URL: http://retrieval:8000
+      OLLAMA_URL: http://ollama:11434
+      TRACE_LOG_PATH: /app/traces/traces.jsonl
+      RECORD_STORE_PATH: /app/data/workflow_records.json
+    volumes:
+      - ticket_copilot_traces:/app/traces    # unified trace storage (traces.jsonl)
+      - ticket_copilot_records:/app/data         # saved workflow records (workflow_records.json)
+    depends_on:
+      router:
+        condition: service_healthy
+      retrieval:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  ticket_copilot_ollama:
+    name: ticket_copilot_ollama
+    external: true                 # must already exist (README step 1); Compose will not create an empty one
+  ticket_copilot_traces:
+    name: ticket_copilot_traces      # workflow trace events
+  ticket_copilot_records:
+    name: ticket_copilot_records         # saved workflow records
